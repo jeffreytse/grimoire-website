@@ -15,24 +15,24 @@ grimoire works with fourteen named AI agents and Claude Desktop, plus a generic 
 | Agent              | Native plugin install                                                                                       | grimoire CLI                    | MCP mode |
 | ------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------- | -------- |
 | Claude Code        | `/plugin marketplace add jeffreytse/grimoire-core`<br>`/plugin install grimoire@grimoire`                   | `--target claude`               | ✓ (+ hooks, badge) |
-| GitHub Copilot CLI | `copilot plugin marketplace add jeffreytse/grimoire-core`<br>`copilot plugin install grimoire@grimoire`     | `--target copilot`              | ✓        |
+| GitHub Copilot CLI | `copilot plugin marketplace add jeffreytse/grimoire-core`<br>`copilot plugin install grimoire@grimoire`     | `--target copilot`              | ✓ (+ hooks) |
 | Codex              | `codex plugin marketplace add jeffreytse/grimoire-core`<br>`codex plugin add grimoire@grimoire`             | `--target codex`                | ✓ (+ hooks) |
 | OpenCode           | `opencode plugin 'github:jeffreytse/grimoire-core#main'`                                                    | `--target opencode`             | ✓ (+ hooks) |
-| Pi                 | `pi install git:github.com/jeffreytse/grimoire-core`                                                        | `--target pi`                   | ✓        |
-| Kimi Code          | `/plugins install https://github.com/jeffreytse/grimoire-core`                                              | `--target kimi`                 | ✓        |
-| OMP (oh-my-pi)     | `omp plugin marketplace add jeffreytse/grimoire-core`<br>`omp plugin install --scope user grimoire@grimoire` | `--target omp`                  | ✓        |
+| Pi                 | `pi install git:github.com/jeffreytse/grimoire-core`                                                        | `--target pi`                   | ✓ (+ extension) |
+| Kimi Code          | `/plugins install https://github.com/jeffreytse/grimoire-core`                                              | `--target kimi`                 | ✓ (+ prompt hook) |
+| OMP (oh-my-pi)     | `omp plugin marketplace add jeffreytse/grimoire-core`<br>`omp plugin install --scope user grimoire@grimoire` | `--target omp`                  | ✓ (+ extension) |
 | Gemini CLI         | `gemini extensions install https://github.com/jeffreytse/grimoire-core` (context only)                      | `--target gemini`               | ✓ (+ hooks) |
 | Antigravity (agy)  | not supported — use the CLI                                                                                 | `--target antigravity`          | ✓ (+ hooks) |
 | OpenClaw           | see [`.openclaw/INSTALL.md`](https://github.com/jeffreytse/grimoire-core/blob/main/.openclaw/INSTALL.md)    | `--target openclaw`             | —        |
 | DeepSeek Harness   | —                                                                                                           | `--target dsh`                  | —        |
-| Grok Build         | —                                                                                                           | `--target grok --global`        | —        |
-| Muse               | —                                                                                                           | `--target muse --global`        | —        |
-| MiniMax Code       | —                                                                                                           | `--target minimax --global`     | —        |
+| Grok Build         | —                                                                                                           | `--target grok --scope user`        | —        |
+| Muse               | —                                                                                                           | `--target muse --scope user`        | —        |
+| MiniMax Code       | —                                                                                                           | `--target minimax --scope user`     | —        |
 | Claude Desktop     | —                                                                                                           | —                               | `--target claude-desktop` |
 | Cursor / Windsurf / Cline | —                                                                                                    | —                               | `grimoire mcp config` |
 | Any other agent    | —                                                                                                           | `--target agent` (`~/.agents/skills`) | —  |
 
-Every CLI cell is `grimoire install --target <name>`. Add `--global` for a user-wide install; without it, skills go into the current project. Grok, Muse, and MiniMax are global-only because they load skills from a plugin bundle, which grimoire builds and registers for you. `--target all` installs to every agent, detected or not; with no `--target`, grimoire auto-detects agents on your `PATH`.
+Every CLI cell is `grimoire install --target <name>`. Add `--scope user` to install for all your projects (`--global` still works as an older name); without it, skills go into the current project. Grok, Muse, and MiniMax are user-only because they load skills from a plugin bundle, which grimoire builds and registers for you. `--target all` installs to every agent, detected or not; with no `--target`, grimoire auto-detects agents on your `PATH`.
 
 **Domain plugins:** native marketplaces also offer one plugin per domain, e.g. `grimoire-engineering@grimoire`. Skills are namespaced (`/grimoire-engineering:propose-conventional-commit`). For subdomain-level installs, use the grimoire CLI.
 
@@ -52,7 +52,7 @@ Every CLI cell is `grimoire install --target <name>`. Add `--global` for a user-
 
 **MCP mode (recommended):** `grimoire mcp install` — registers the server with `claude mcp add`, writes the instruction to `~/.claude/CLAUDE.md` (or `./CLAUDE.md` with `--scope project`), adds the `SessionStart`, `UserPromptSubmit` and `PostToolUse` [hooks](./mcp-mode.md#hooks), pre-approves grimoire's read-only tools in `permissions.allow`, and puts the [`GRIMOIRE` badge](./mcp-mode.md#status-line-badge-claude-code) in the status line (`--statusline` chains an existing one).
 
-**grimoire CLI:** `grimoire install --target claude` — skills go to `.claude/skills` (project) or `~/.claude/skills` (`--global`), the `start-best-practice` trigger is written to `CLAUDE.md`, and the skills-mode display hooks and badge are added. Claude Code's skill listing holds only ~30 grimoire skills; install warns when you link more.
+**grimoire CLI:** `grimoire install --target claude` — skills go to `.claude/skills` (project) or `~/.claude/skills` (`--scope user`), the `start-best-practice` trigger is written to `CLAUDE.md`, and the skills-mode display hooks and badge are added. Claude Code's skill listing holds only ~30 grimoire skills; install warns when you link more.
 
 **Using skills:**
 
@@ -81,9 +81,9 @@ copilot plugin install grimoire@grimoire
 
 Copilot CLI reads the shared `.claude-plugin/` manifests. Skills are namespaced by plugin name, e.g. `grimoire-engineering:propose-conventional-commit`.
 
-**grimoire CLI:** `grimoire install --target copilot` — skills go to `.github/skills` (project) or `~/.copilot/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target copilot` — skills go to `.github/skills` (project) or `~/.copilot/skills` (`--scope user`).
 
-**MCP mode:** `grimoire mcp install --target copilot` — `copilot mcp add`, instruction in `~/.copilot/copilot-instructions.md` (user scope only).
+**MCP mode:** `grimoire mcp install --target copilot` — `copilot mcp add`, instruction in `~/.copilot/copilot-instructions.md` (user scope only), and `SessionStart` + `UserPromptSubmit` [hooks](./mcp-mode.md#hooks) in `~/.copilot/hooks/grimoire.json`. Copilot reads only a flat `{"additionalContext"}`, so the hooks run with `--format flat`.
 
 **Using skills:** describe your task. Copilot activates the matching skill from its `description` triggering conditions.
 
@@ -100,7 +100,7 @@ codex plugin add grimoire@grimoire
 
 Uses the generated `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json`.
 
-**grimoire CLI:** `grimoire install --target codex` — skills go to `.agents/skills` (project) or `~/.agents/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target codex` — skills go to `.agents/skills` (project) or `~/.agents/skills` (`--scope user`).
 
 **MCP mode:** `grimoire mcp install --target codex` — `codex mcp add`, instruction in `~/.codex/AGENTS.md` (user scope only), and `SessionStart` + `UserPromptSubmit` [hooks](./mcp-mode.md#hooks) in `~/.codex/hooks.json`. Codex runs new hooks only after you trust them — open `/hooks` once after installing.
 
@@ -122,7 +122,7 @@ See [`.opencode/INSTALL.md`](https://github.com/jeffreytse/grimoire-core/blob/ma
 2. Injects `AGENTS.md` as bootstrap context
 3. Maps Claude Code tool references to OpenCode native equivalents
 
-**grimoire CLI:** `grimoire install --target opencode` — skills go to `.opencode/skills` (project) or `~/.config/opencode/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target opencode` — skills go to `.opencode/skills` (project) or `~/.config/opencode/skills` (`--scope user`).
 
 **MCP mode:** `grimoire mcp install --target opencode` — adds `mcp.grimoire` to `opencode.json`, instruction in `~/.config/opencode/AGENTS.md` / `./AGENTS.md`, and a [prompt hook](./mcp-mode.md#hooks) as an OpenCode plugin (`plugins/grimoire.js`). OpenCode has no session-start hook, so the plugin keeps the router in every turn's system prompt (`chat.message` + system transform) and shows the session status once as a toast.
 
@@ -158,9 +158,9 @@ pi install git:github.com/jeffreytse/grimoire-core
 pi install git:github.com/jeffreytse/grimoire-core@v0.1.0    # pin a release
 ```
 
-**grimoire CLI:** `grimoire install --target pi` — skills go to `.pi/skills` (project) or `~/.pi/agent/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target pi` — skills go to `.pi/skills` (project) or `~/.pi/agent/skills` (`--scope user`).
 
-**MCP mode:** `grimoire mcp install --target pi` — `~/.pi/agent/mcp.json` / `.pi/mcp.json`, instruction in `~/.pi/agent/AGENTS.md` / `./AGENTS.md`.
+**MCP mode:** `grimoire mcp install --target pi` — `~/.pi/agent/mcp.json` / `.pi/mcp.json`, instruction in `~/.pi/agent/AGENTS.md` / `./AGENTS.md`, and a grimoire extension (`~/.pi/agent/extensions/grimoire.ts` / `.pi/extensions/grimoire.ts`) that adds the router and per-prompt reminder before each turn and shows status as notifications. Install also exposes grimoire's three skill tools directly — Pi's default code mode otherwise hides MCP tools from the model. With `--scope project`, Pi loads the extension once you trust the folder.
 
 **Using skills:** Pi lists each skill by name and description and loads it on demand. Invoke one explicitly with `/skill:<name>`, e.g. `/skill:propose-conventional-commit`. The package ships skills only — tools a skill names (`Skill`, `Agent`, `TodoWrite`) map to Pi's native equivalents or are skipped. See [`.pi/INSTALL.md`](https://github.com/jeffreytse/grimoire-core/blob/main/.pi/INSTALL.md).
 
@@ -176,9 +176,9 @@ pi install git:github.com/jeffreytse/grimoire-core@v0.1.0    # pin a release
 
 Uses the generated `kimi.plugin.json`.
 
-**grimoire CLI:** `grimoire install --target kimi` — skills go to `.kimi-code/skills` (project) or `~/.kimi-code/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target kimi` — skills go to `.kimi-code/skills` (project) or `~/.kimi-code/skills` (`--scope user`).
 
-**MCP mode:** `grimoire mcp install --target kimi` — `~/.kimi-code/mcp.json` / `.kimi-code/mcp.json`, instruction in `~/.kimi-code/AGENTS.md` / `./AGENTS.md`.
+**MCP mode:** `grimoire mcp install --target kimi` — `~/.kimi-code/mcp.json` / `.kimi-code/mcp.json`, instruction in `~/.kimi-code/AGENTS.md` / `./AGENTS.md`, and a `UserPromptSubmit` [prompt hook](./mcp-mode.md#hooks) in `~/.kimi-code/config.toml` that prints plain text (`--format text`). Kimi reads hooks only from your user config, so automatic routing needs `--scope user`.
 
 ---
 
@@ -191,9 +191,9 @@ omp plugin marketplace add jeffreytse/grimoire-core
 omp plugin install --scope user grimoire@grimoire
 ```
 
-**grimoire CLI:** `grimoire install --target omp` — skills go to `.omp/skills` (project) or `~/.omp/agent/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target omp` — skills go to `.omp/skills` (project) or `~/.omp/agent/skills` (`--scope user`).
 
-**MCP mode:** `grimoire mcp install --target omp` — `~/.omp/agent/mcp.json` / `.omp/mcp.json`, instruction in `~/.omp/agent/AGENTS.md` / `.omp/AGENTS.md`.
+**MCP mode:** `grimoire mcp install --target omp` — `~/.omp/agent/mcp.json` / `.omp/mcp.json`, instruction in `~/.omp/agent/AGENTS.md` / `.omp/AGENTS.md`, and a grimoire extension (`~/.omp/agent/extensions/grimoire.ts` / `.omp/extensions/grimoire.ts`) that appends the router and per-prompt reminder to OMP's system prompt and skips revive events.
 
 ---
 
@@ -209,7 +209,7 @@ gemini extensions install https://github.com/jeffreytse/grimoire-core
 
 `gemini-extension.json` points to `GEMINI.md` via `contextFileName`, so the extension loads grimoire's routing context — skill path convention and domain list — but **not the skills themselves**. For skills, use the CLI or MCP mode.
 
-**grimoire CLI:** `grimoire install --target gemini` — skills go to `.gemini/skills` (project) or `~/.gemini/skills` (`--global`).
+**grimoire CLI:** `grimoire install --target gemini` — skills go to `.gemini/skills` (project) or `~/.gemini/skills` (`--scope user`).
 
 **MCP mode:** `grimoire mcp install --target gemini` — `gemini mcp add`, instruction in `~/.gemini/GEMINI.md` / `./GEMINI.md`, and `SessionStart` + `BeforeAgent` [hooks](./mcp-mode.md#hooks) in `.gemini/settings.json`. Gemini keeps MCP servers disabled in folders you haven't trusted.
 
@@ -231,7 +231,7 @@ Google's successor to Gemini CLI — grimoire treats it as its own target, binar
 grimoire install --target antigravity
 ```
 
-Skills go to `.gemini/antigravity-cli/skills` (project) or `~/.gemini/antigravity-cli/skills` (`--global`); the trigger line is written to `~/.gemini/AGENTS.md`.
+Skills go to `.gemini/antigravity-cli/skills` (project) or `~/.gemini/antigravity-cli/skills` (`--scope user`); the trigger line is written to `~/.gemini/AGENTS.md`.
 
 **MCP mode:** `grimoire mcp install --target antigravity` — registers the server in `~/.gemini/config/mcp_config.json` (user scope). agy has no user-level instruction file, so grimoire injects the instruction with a `SessionStart` hook and adds a `PreInvocation` [prompt hook](./mcp-mode.md#hooks) in `~/.gemini/config/hooks.json` that runs once per new prompt. grimoire's read-only tools are pre-approved, since agy's headless mode refuses unapproved MCP tools.
 
@@ -260,12 +260,12 @@ Uses the shared `~/.agents/skills` folder (project: `.agents/skills`) and `~/.ag
 ## Grok Build, Muse, MiniMax Code
 
 ```bash
-grimoire install --target grok --global
-grimoire install --target muse --global
-grimoire install --target minimax --global
+grimoire install --target grok --scope user
+grimoire install --target muse --scope user
+grimoire install --target minimax --scope user
 ```
 
-These agents load skills from a plugin bundle rather than a skills folder, so they are **global-only**: grimoire builds the bundle (e.g. under `~/.minimax/plugins/` for MiniMax) and registers it with the agent for you.
+These agents load skills from a plugin bundle rather than a skills folder, so they are **user-only**: grimoire builds the bundle (e.g. under `~/.minimax/plugins/` for MiniMax) and registers it with the agent for you.
 
 ---
 
@@ -301,7 +301,7 @@ Any agent that reads `~/.agents/skills` or `AGENTS.md` gets grimoire through the
 grimoire install --target agent
 ```
 
-Skills go to `.agents/skills` (project) or `~/.agents/skills` (`--global`); bootstrap context to `~/.agents/AGENTS.md`. The `wizard` always offers "Generic Agent" alongside whatever agents it auto-detects.
+Skills go to `.agents/skills` (project) or `~/.agents/skills` (`--scope user`); bootstrap context to `~/.agents/AGENTS.md`. The `wizard` always offers "Generic Agent" alongside whatever agents it auto-detects.
 
 Install to every agent at once:
 

@@ -272,21 +272,42 @@ A skill that fails `review-best-practice-skill` will be rejected in the PR revie
 
 ---
 
-## Step 9: Open a PR
+## Step 9: Register and validate
 
-**PR title format:**
+1. Add a line to `SKILLS.md` under the right domain and subdomain, in alphabetical order — `- [\`skill-name\`](./skills/<domain>/<subdomain>/skills/<skill-name>/) — <description, verbatim>` — and bump the domain count in the table of contents, the section header, and the total.
+2. Regenerate the agent manifests:
+
+   ```bash
+   make update-plugin-manifest   # python3 scripts/gen-manifests.py
+   make check-manifest           # must print "in sync"
+   ```
+
+3. Run the same lint CI runs:
+
+   ```bash
+   go install github.com/jeffreytse/grimoire@latest
+   make validate                 # grimoire validate skills/
+   ```
+
+---
+
+## Step 10: Open a PR
+
+**PR title format** — [Conventional Commits](https://www.conventionalcommits.org/), scoped by domain:
 
 ```
-feat(<domain>/<subdomain>): add <skill-name>
+feat(<domain>): add <skill-name>
 ```
 
-Example: `feat(engineering/development): add review-pull-request`
+Examples: `feat(design): add design-button-hierarchy`, `fix(psychology): add required disclaimer`, `docs(skills): index 3 new skills`.
 
-**PR description:** copy the self-check checklist from [CONTRIBUTING.md](https://github.com/jeffreytse/grimoire-core/blob/main/CONTRIBUTING.md) and mark each item.
+**PR description:** fill in the [PR template](https://github.com/jeffreytse/grimoire-core/blob/main/.github/PULL_REQUEST_TEMPLATE.md), including the self-check checklist from [CONTRIBUTING.md](https://github.com/jeffreytse/grimoire-core/blob/main/CONTRIBUTING.md#self-check-before-submitting).
+
+**Revising or retiring a skill:** use the [skill revision](https://github.com/jeffreytse/grimoire-core/blob/main/.github/ISSUE_TEMPLATE/skill-revision.md) issue template, or `grimoire:deprecate-best-practice-skill`.
 
 **One skill per PR** — easier to review, faster to merge. If you're adding multiple skills, open separate PRs.
 
-If your skill introduces a new subdomain, follow the sub-domain setup steps in [CONTRIBUTING.md](https://github.com/jeffreytse/grimoire-core/blob/main/CONTRIBUTING.md) and include those changes in the same PR.
+If your skill introduces a new subdomain, follow the sub-domain setup steps in [CONTRIBUTING.md](https://github.com/jeffreytse/grimoire-core/blob/main/CONTRIBUTING.md#adding-a-sub-domain) and include those changes in the same PR.
 
 ---
 

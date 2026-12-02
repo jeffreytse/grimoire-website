@@ -7,6 +7,10 @@ description: 'Every grimoire CLI command — install, check, profiles, packages,
 
 `grimoire` — best practice enforcement for AI assistants. Every top-level command, one line each.
 
+`grimoire --help` lists the same commands in five task groups — *Get started* (opening with `mcp`), *Find and install skills*, *Project standards*, *Configure and maintain*, and *Integrations and authoring*. Running `grimoire` with no arguments points you to `grimoire mcp install`.
+
+**Scopes are named `user` and `project` everywhere.** `install`, `uninstall` and `mcp install` take `--scope user|project`; `config` and `init` take `--user`. The older `--global` / `-g` still work as hidden aliases for `user`.
+
 ---
 
 ## Setup
@@ -16,12 +20,12 @@ description: 'Every grimoire CLI command — install, check, profiles, packages,
 | `grimoire init`                       | Initialize `.grimoire/` in the current project                                 |
 | `grimoire install [<grimoire-ref>]`   | Install skills from `grimoire.toml` or a grimoire-ref                          |
 | `grimoire install --target <agent>`   | Install into one agent: `claude`, `codex`, `gemini`, `antigravity`, `openclaw`, `opencode`, `copilot`, `pi`, `kimi`, `omp`, `dsh`, `grok`, `muse`, `minimax`, `agent`, `all`, or `auto` (detected agents) — see [Agents](./agents.md) |
-| `grimoire install --global`           | User-wide install (shorthand for `--scope global`); required for `grok`, `muse`, `minimax` |
+| `grimoire install --scope user`       | Install for all your projects (`--user` is shorthand; `--global` still works); required for `grok`, `muse`, `minimax`. Default scope is `project` |
 | `grimoire install --target agent`     | Install to the generic `agent` target (`~/.agents/skills`) — fallback for any AGENTS.md-reading agent with no dedicated integration |
 | `grimoire install --no-load-optimize` | Install everything and silence the listing-budget warning. Agents load only ~8,000–16,000 characters of skill names and descriptions; without this flag, install says how many linked skills each agent will actually see and points to MCP mode or a smaller `--domain`/`--subdomain` |
 | `grimoire install --no-hook`          | Skip grimoire's skills-mode session and prompt hooks (Claude Code, Codex, Gemini CLI) |
 | `grimoire install --statusline` / `--no-statusline` | Chain an existing Claude Code status line with the `GRIMOIRE` badge / skip the badge |
-| `grimoire uninstall [<grimoire-ref>]` | Remove grimoire skills from agent directories                                  |
+| `grimoire uninstall [<grimoire-ref>]` | Remove grimoire skills from agent directories (`--scope user\|project`)        |
 | `grimoire update`                     | Update all packages to latest; clones the project's missing `[dependencies]` packages and relinks only agents that already have grimoire skills |
 | `grimoire clean`                      | Remove stale grimoire-managed skills from agent directories                    |
 | `grimoire enable`                     | Turn grimoire on for all sessions: route every request through its workflows (writes `core.active`) |
@@ -33,16 +37,26 @@ description: 'Every grimoire CLI command — install, check, profiles, packages,
 | Command                   | What it does                                          |
 | ------------------------- | ----------------------------------------------------- |
 | `grimoire list`           | List available domains, sub-domains, and skills       |
-| `grimoire search <query>` | Search installed packages for skills matching a query |
+| `grimoire search <query>...` | Rank installed skills by relevance — same ranking as the agent's `grimoire_search_skills` |
 | `grimoire info <skill>`   | Show metadata for an installed skill                  |
 | `grimoire context`        | Show grimoire context for AI assistants               |
+
+`grimoire search` uses the same hybrid ranking as the MCP tool — BM25F over skill names, tags, descriptions and full text, matching word forms ("testing" finds "test"), with your project's declared practices first among comparable matches — so the terminal and the agent return the same skills. Pass several phrasings of one need to rank them together. Results are best-first; `--top N` sets how many (default 10, max 100), `--domain` narrows to one domain, and `--json` prints a JSON array (same shape as `grimoire list --json`). With no query, every skill is listed.
+
+```bash
+grimoire search "flaky tests"
+grimoire search "release checklist" "go-live readiness"
+grimoire search incident --domain engineering --top 5 --json
+```
+
+When to use which: `install` links skills into agents, `package add` registers a whole package source; `uninstall` vs. `package remove`, `update` vs. `package update`, and `validate` (SKILL.md files) vs. `package validate` (package layout) split the same way. Each command's `--help` says when to use the other.
 
 ## Compliance (BPDD)
 
 | Command                                | What it does                                          |
 | -------------------------------------- | ----------------------------------------------------- |
 | `grimoire check [files/dirs/globs...]` | Run independent AI compliance check                   |
-| `grimoire status`                      | Show project compliance health at a glance            |
+| `grimoire status`                      | Show project compliance health at a glance (`--json` for scripts) |
 | `grimoire watch`                       | Re-run compliance check whenever project files change |
 
 `grimoire check` prints a `N passed · N failed · exit N` summary, a `└─ missing:` list of failing criteria per practice, and a diff-style code context block (±3 lines, `→` marker on the flagged line, `file:line` header) for each failing diagnostic.
@@ -124,12 +138,13 @@ See [Practice Profiles](./profiles.md) for how profiles resolve.
 | `grimoire mcp install`                    | Set up MCP mode: register the server, write the agent instruction, add hooks, pre-approve read-only tools, add the status badge |
 | `grimoire mcp install --target <list>`    | Agents to configure — `claude` (default), a comma list (`codex,gemini`), `all` (on `PATH`), or `claude-desktop` (never in `all`) |
 | `grimoire mcp install --scope project`    | Configure the current project instead of the user (`user` is the default)                       |
+| `grimoire mcp install --dry-run`          | List each command it would run and each file it would edit, per agent — changes nothing        |
 | `grimoire mcp install --no-hook`          | Skip the session and prompt hooks                                                              |
 | `grimoire mcp install --no-allow`         | Don't pre-approve grimoire's read-only tools (Claude Code, Antigravity)                        |
 | `grimoire mcp install --statusline`       | Chain an existing Claude Code status line so the `GRIMOIRE` badge shows after it               |
 | `grimoire mcp install --no-statusline`    | Skip the `GRIMOIRE` status line badge                                                          |
 | `grimoire mcp install --no-configure`     | Register the server only — write no instruction and no hook                                    |
-| `grimoire mcp uninstall [--target <list>]` | Unregister the server; remove the instruction, hooks, tool pre-approvals and badge (restores a chained status line) |
+| `grimoire mcp uninstall [--target <list>]` | Unregister the server; remove only what grimoire wrote — instruction, hooks, extensions, tool pre-approvals and badge (restores a chained status line). Takes `--dry-run` too |
 | `grimoire mcp serve`                      | Start the grimoire MCP server (stdio transport)                                                |
 | `grimoire mcp config --target <client>`   | Print an MCP config snippet (`claude`, `claude-desktop`, `cursor`, `windsurf`, `cline`)        |
 
@@ -139,15 +154,17 @@ Installed for you by `grimoire mcp install` or `grimoire install`; you never run
 
 | Command                               | What it does                                                                                       |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `grimoire hook session`               | MCP-mode session-start hook (Claude Code, Codex, Gemini CLI): inject the `start-best-practice` router, Display section and resolved preferences |
-| `grimoire hook prompt`                | MCP-mode prompt hook (Claude Code, Codex, Gemini CLI, OpenCode): routing reminder plus unverified keyword-matched candidates; inlines `grimoire:<name>` |
+| `grimoire hook session`               | MCP-mode session-start hook (Claude Code, Codex, Gemini CLI, Copilot CLI; OpenCode, Pi and OMP through their extension): inject the `start-best-practice` router, Display section and resolved preferences |
+| `grimoire hook prompt`                | MCP-mode prompt hook (Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode, Pi, Kimi Code, OMP): routing reminder plus unverified keyword-matched candidates; inlines `grimoire:<name>` |
 | `grimoire hook antigravity-session`   | Antigravity `SessionStart`: inject the grimoire instruction                                        |
 | `grimoire hook antigravity-prompt`    | Antigravity `PreInvocation`: suggest skills matching the prompt                                    |
 | `grimoire hook skills-session`        | Skills-mode session hook: grimoire's display format                                                |
 | `grimoire hook skills-prompt`         | Skills-mode prompt hook: routing reminder and status line                                          |
 | `grimoire hook skill-used`            | Claude Code `PostToolUse`: record each skill loaded, per session, for the status badge             |
 
-`grimoire mcp serve` exposes the CLI as MCP tools, so an AI assistant can call grimoire natively without slash commands. The skill tools are `grimoire_search_skills` (hybrid search — field-weighted BM25F fused with a full-text ranking; takes several `queries`, `domain`/`subdomain`/`tags` filters and `offset` paging; results carry rank, matched terms and `related` skills), `grimoire_get_skill` (fetch a skill's full SKILL.md by exact name, or up to 20 at once with `names`; unknown names return "did you mean" matches), and `grimoire_list_skills` (domain index). Every tool carries a title and read-only/destructive hints. Config, package, profile, install, and check commands are exposed too (`grimoire_config_add`, `grimoire_package_add`, `grimoire_check`, …).
+Hook commands take `--format claude|flat|text` for each agent's output shape: `claude` (the default, `hookSpecificOutput`), `flat` (a bare `{"additionalContext"}` — Copilot CLI), or `text` (plain text added to the context as is — Kimi Code). `grimoire mcp install` writes the right one for you.
+
+`grimoire mcp serve` exposes the CLI as MCP tools, so an AI assistant can call grimoire natively without slash commands. The skill tools are `grimoire_search_skills` (hybrid search — field-weighted BM25F fused with a full-text ranking; takes several `queries`, `domain`/`subdomain`/`tags` filters and `offset` paging; results carry rank, matched terms and `related` skills), `grimoire_get_skill` (fetch a skill's full SKILL.md by exact name, or up to 20 at once with `names`; unknown names return "did you mean" matches; also accepts `skill_name`, `skill` or `skillName` for agents that guess the argument before reading the schema), and `grimoire_list_skills` (domain index). Every tool carries a title and read-only/destructive hints. Config, package, profile, install, and check commands are exposed too (`grimoire_config_add`, `grimoire_package_add`, `grimoire_check`, …); the config tools take a `level` of `project`, `user` or `system`.
 
 Every skills-mode install also writes a `_GRIMOIRE_INDEX.md` alongside the skill symlinks, so an agent can discover what's available without scanning every SKILL.md.
 

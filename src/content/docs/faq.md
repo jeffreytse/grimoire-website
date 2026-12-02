@@ -29,7 +29,7 @@ They distribute skills: find, install, version and share them, and some evaluate
 | Antigravity (agy)         | not supported                                                                                         | `--target antigravity` · MCP + hooks                |
 | OpenClaw                  | see `.openclaw/INSTALL.md`                                                                            | `--target openclaw`                                 |
 | DeepSeek Harness          | —                                                                                                     | `--target dsh`                                      |
-| Grok Build / Muse / MiniMax Code | —                                                                                              | `--target grok\|muse\|minimax --global`            |
+| Grok Build / Muse / MiniMax Code | —                                                                                              | `--target grok\|muse\|minimax --scope user`        |
 | Claude Desktop            | —                                                                                                     | MCP: `grimoire mcp install --target claude-desktop` |
 | Cursor / Windsurf / Cline | —                                                                                                     | MCP: `grimoire mcp config --target cursor`          |
 | Any other agent           | —                                                                                                     | `--target agent` (`~/.agents/skills`)               |

@@ -1,6 +1,6 @@
 # Config
 
-There is one config file: `grimoire.toml`. The same filename is used at every level — project, global, and system — and it holds everything: which packages/skills to install, and how you want them applied. Sections inside the file separate the concerns: `[[package]]` and `[dependencies]` declare what's installed, `[standards]` holds your preferences and compliance thresholds, `[core]` holds machine-level settings, and `[profiles.*]` can embed named skill bundles directly in the file.
+There is one config file: `grimoire.toml`. The same filename is used at every level — project, user, and system — and it holds everything: which packages/skills to install, and how you want them applied. Sections inside the file separate the concerns: `[[package]]` and `[dependencies]` declare what's installed, `[standards]` holds your preferences and compliance thresholds, `[core]` holds machine-level settings, and `[profiles.*]` can embed named skill bundles directly in the file.
 
 ---
 
@@ -8,13 +8,13 @@ There is one config file: `grimoire.toml`. The same filename is used at every le
 
 Grimoire reads three files, in this order. First value found per key wins.
 
-| Priority | Level   | File                                                                              | Scope                        |
-| -------- | ------- | --------------------------------------------------------------------------------- | ---------------------------- |
-| 1st      | Project | `<project-root>/grimoire.toml`                                                    | this project                 |
-| 2nd      | Global  | `~/.config/grimoire/grimoire.toml` (respects `$XDG_CONFIG_HOME`)                  | all projects on this machine |
-| 3rd      | System  | `/etc/grimoire/grimoire.toml` (`%PROGRAMDATA%\grimoire\grimoire.toml` on Windows) | all users on this machine    |
+| Priority | Level   | File                                                                              | Scope                        | `grimoire config` flag |
+| -------- | ------- | --------------------------------------------------------------------------------- | ---------------------------- | ---------------------- |
+| 1st      | Project | `<project-root>/grimoire.toml`                                                    | this project                 | `--local` (default for `standards.*`) |
+| 2nd      | User    | `~/.config/grimoire/grimoire.toml` (respects `$XDG_CONFIG_HOME`)                  | all your projects            | `--user` (default for `core.*`) |
+| 3rd      | System  | `/etc/grimoire/grimoire.toml` (`%PROGRAMDATA%\grimoire\grimoire.toml` on Windows) | all users on this machine    | `--system` (needs admin) |
 
-Each key resolves independently — a project file can set `standards.engineering.practices` while the global file supplies `standards.profiles`, and both apply without conflict.
+Each key resolves independently — a project file can set `standards.engineering.practices` while your user file supplies `standards.profiles`, and both apply without conflict.
 
 **A project can't add a skill source.** If a project `grimoire.toml` sets `[[package]]` or `core.home`, they're silently stripped and ignored: a cloned repository must not decide what your agent loads. It names the libraries it needs in `[dependencies]` instead, which `grimoire update`, `grimoire install` or `grimoire mcp install` fetch when you run them. Everything else (`[standards]`, `[dependencies]`, `[profiles.*]`, other `[core]` keys) is read normally from the project file.
 
@@ -24,7 +24,7 @@ Each key resolves independently — a project file can set `standards.engineerin
 
 Libraries first, then the people and teams that use them: an organization lists its libraries and standards in the system file, each user adds their own, and each project adds its standards on top.
 
-|                                                   | System (org) | Global (user)                                       | Project                     |
+|                                                   | System (org) | User                                                | Project                     |
 | ------------------------------------------------- | ------------ | --------------------------------------------------- | --------------------------- |
 | Libraries (`[[package]]`)                         | ✓            | ✓ (wins per name — e.g. to disable an org library)  | — via `[dependencies]` only |
 | `[dependencies]`                                  | ✓            | ✓                                                   | ✓                           |
@@ -35,7 +35,7 @@ Libraries first, then the people and teams that use them: an organization lists 
 
 Libraries from all three layers are unioned by name, user over system. Declared practices are labeled with the layer they came from — `standard: "project"`, `"user"` or `"org"`, nearest wins — so a user's own preference never shows as a project standard. See [Project standards in MCP mode](./mcp-mode.md#project-standards-in-mcp-mode).
 
-There's no separate "personal, gitignored" file — one project file, committed. If you want a preference that only applies to you, set it in your own global `grimoire.toml` (`~/.config/grimoire/grimoire.toml`), or ask your AI assistant to pin it for the current conversation only (see [Session Pin](#session-pin-conversational-only) below — this is a convention some skills follow, not something the `grimoire` binary itself reads).
+There's no separate "personal, gitignored" file — one project file, committed. If you want a preference that only applies to you, set it in your own user `grimoire.toml` (`~/.config/grimoire/grimoire.toml`), or ask your AI assistant to pin it for the current conversation only (see [Session Pin](#session-pin-conversational-only) below — this is a convention some skills follow, not something the `grimoire` binary itself reads).
 
 ---
 
@@ -113,9 +113,9 @@ A profile can be embedded directly in `grimoire.toml` instead of living in its o
 
 ## Examples
 
-### Global defaults
+### User defaults
 
-Applies to every project on this machine.
+Applies to all your projects on this machine.
 
 ```toml
 # ~/.config/grimoire/grimoire.toml
@@ -208,10 +208,10 @@ Some meta skills (like `pin-best-practice-preference`) can agree to prefer a pra
 User: For this session, use Facebook's engineering practices instead of Google's.
 
 Claude: Using Facebook Engineering Standards for this conversation.
-        Want this saved permanently? [y] global  [p] project
+        Want this saved permanently? [u] all my projects  [p] this project
 ```
 
-If you confirm, the AI assistant writes it to your global or project `grimoire.toml` — nothing is persisted until then.
+If you confirm, the AI assistant writes it to your user or project `grimoire.toml` — nothing is persisted until then.
 
 ---
 
@@ -232,8 +232,8 @@ The resolved spec for `engineering.architecture` work:
 
 | Key                                                       | Value              | Source                                    |
 | --------------------------------------------------------- | ------------------ | ----------------------------------------- |
-| `standards.profiles`                                      | `["oop"]`          | global                                    |
-| `standards.engineering.practices`                         | `["Google"]`       | global (no project override for this key) |
+| `standards.profiles`                                      | `["oop"]`          | user                                      |
+| `standards.engineering.practices`                         | `["Google"]`       | user (no project override for this key)   |
 | `standards.engineering.architecture.practices`            | `["SOLID", "LoD"]` | project                                   |
 | `standards.engineering.architecture.compliance-threshold` | `80`               | project                                   |
 | `standards.engineering.fallback`                          | `"ask"`            | project                                   |
@@ -247,12 +247,12 @@ The resolved spec for `engineering.architecture` work:
 Edit pins without opening the TOML file:
 
 ```bash
-grimoire config add standards.engineering.practices "Google Engineering Practices" -g   # global file
+grimoire config add standards.engineering.practices "Google Engineering Practices" --user   # your user file
 grimoire config add standards.engineering.practices "Google Engineering Practices"      # project file
 grimoire config get standards.engineering.practices   # resolved value + which file it came from
 ```
 
-`set`, `unset`, and `remove` work the same way — see [CLI Reference](./cli-reference.md#configuration).
+`--global` and `-g` still work as older names for `--user`; the MCP config tools take `level: project | user | system`. `set`, `unset`, and `remove` work the same way — see [CLI Reference](./cli-reference.md#configuration).
 
 ---
 

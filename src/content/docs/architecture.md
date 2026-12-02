@@ -237,8 +237,8 @@ grimoire-core ships native plugin manifests for every agent that has a plugin sy
 | Pi                 | `package.json` (`pi.skills`)                               | `pi install git:github.com/jeffreytse/grimoire-core`                                 |
 | Kimi Code          | `kimi.plugin.json`                                         | `/plugins install <repo>`                                                            |
 | OMP                | `.claude-plugin/` marketplace                              | `omp plugin marketplace add` + `omp plugin install`                                  |
-| Grok Build         | `.grok-plugin/plugin.json`                                 | Plugin bundle built and registered by `grimoire install --target grok --global`      |
-| Muse               | `.muse-plugin/plugin.json`                                 | Plugin bundle built and registered by `grimoire install --target muse --global`      |
+| Grok Build         | `.grok-plugin/plugin.json`                                 | Plugin bundle built and registered by `grimoire install --target grok --scope user`  |
+| Muse               | `.muse-plugin/plugin.json`                                 | Plugin bundle built and registered by `grimoire install --target muse --scope user`  |
 | Gemini CLI         | `gemini-extension.json` → `GEMINI.md`                      | Context only — skills via `grimoire install --target gemini`                         |
 | Antigravity, OpenClaw, DeepSeek Harness, MiniMax, generic | — | `grimoire install --target <name>` links skills into the agent's folder |
 
@@ -260,10 +260,10 @@ agent ──"grimoire_search_skills(queries)"──▶ grimoire mcp serve ──
 agent ──"grimoire_get_skill(names)"──────▶ full SKILL.md (up to 20)
 ```
 
-- **Search** is hybrid: field-weighted BM25F (name ×3, tags ×2, description and domain ×1) fused by reciprocal rank with a ranking over each skill's full text, with stopword removal, stemming and hyphen/underscore token expansion. It takes several phrasings at once, `domain`/`subdomain`/`tags` filters and `offset` paging.
-- **Session hook:** `grimoire hook session` injects the `start-best-practice` routing table, its Display section and resolved preferences once per session (`SessionStart` in Claude Code, Codex, Gemini CLI). Under a size budget it degrades in steps — examples first, then Display — but never drops the routing table.
-- **Prompt hook:** `grimoire hook prompt` (~0.1 s) adds a routing reminder to every request plus keyword-matched candidates labeled unverified, or inlines the skill named by `grimoire:<name>`. It stays silent on small talk and never blocks a prompt. Installed as `UserPromptSubmit` (Claude Code, Codex), `BeforeAgent` (Gemini CLI), `PreInvocation` (Antigravity), or an OpenCode plugin; Copilot CLI has no usable hook.
-- **Hookless agents:** the routing directive opens the `grimoire_get_skill` and `grimoire_search_skills` tool descriptions and the server instructions, so every MCP client routes.
+- **Search** is hybrid: field-weighted BM25F (name ×3, tags ×2, description and domain ×1) fused by reciprocal rank with a ranking over each skill's full text, with stopword removal, stemming and hyphen/underscore token expansion. It takes several phrasings at once, `domain`/`subdomain`/`tags` filters and `offset` paging. The CLI's `grimoire search` shares the same ranking, so terminal and agent return the same skills.
+- **Session hook:** `grimoire hook session` injects the `start-best-practice` routing table, its Display section and resolved preferences once per session (`SessionStart` in Claude Code, Codex, Gemini CLI and Copilot CLI; the OpenCode plugin and Pi/OMP extensions call it too). Under a size budget it degrades in steps — examples first, then Display — but never drops the routing table.
+- **Prompt hook:** `grimoire hook prompt` (~0.1 s) adds a routing reminder to every request plus keyword-matched candidates labeled unverified, or inlines the skill named by `grimoire:<name>`. It stays silent on small talk and never blocks a prompt. Installed as `UserPromptSubmit` (Claude Code, Codex), `BeforeAgent` (Gemini CLI), `PreInvocation` (Antigravity), `UserPromptSubmit` in `~/.copilot/hooks/grimoire.json` (Copilot CLI, `--format flat`) or `~/.kimi-code/config.toml` (Kimi Code, `--format text`), an OpenCode plugin, or a Pi/OMP extension on `before_agent_start`.
+- **Hookless agents** (Claude Desktop): the routing directive opens the `grimoire_get_skill` and `grimoire_search_skills` tool descriptions and the server instructions, so every MCP client routes.
 - **Project scope:** the server reads the project's `grimoire.toml`; declared practices rank first and are labeled `standard: project|user|org`, and `[standards] scope = "strict"` limits search to them.
 - **Display and activation:** `core.trace` (`brief`/`full`/`hidden`) and `core.active` reach the model through hooks, server instructions and every `grimoire_get_skill` result.
 - **Routing and batch loading:** every request routes through `start-best-practice`, and `grimoire_get_skill` accepts a `names` list so a plan loads all its skills in one call.

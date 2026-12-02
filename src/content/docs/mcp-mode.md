@@ -35,6 +35,7 @@ grimoire mcp install --target all             # every supported agent on your PA
 grimoire mcp install --target codex,gemini
 grimoire mcp install --scope project          # this repo only (commit the files to share)
 grimoire mcp install --target claude-desktop  # Claude Desktop — no terminal agent needed
+grimoire mcp install --dry-run                # list what would change, change nothing
 grimoire mcp uninstall --target all           # undo
 ```
 
@@ -49,6 +50,9 @@ grimoire mcp uninstall --target all           # undo
 | `--statusline`    | off      | Chain an existing Claude Code status line so the `GRIMOIRE` badge shows after it              |
 | `--no-statusline` | off      | Don't add the `GRIMOIRE` badge to the Claude Code status line                                 |
 | `--no-configure`  | off      | Register the server only — write no instruction and no hook                                   |
+| `--dry-run`       | off      | List each command it would run and each file it would edit, per agent; change nothing         |
+
+`grimoire mcp install` edits several of your files (`CLAUDE.md`, `settings.json`, hook files, extensions), so `--dry-run` shows the plan first; `grimoire mcp uninstall --dry-run` previews the undo the same way.
 
 Re-running is safe: existing registrations and instructions are detected, nothing is duplicated, and an older `start-best-practice` trigger is replaced. Start a new agent session afterwards — in Claude Code, `/mcp` lists grimoire as connected. Run `grimoire update` to refresh the skills the server serves.
 
@@ -61,15 +65,21 @@ Re-running is safe: existing registrations and instructions are detected, nothin
 | Claude Code        | user, project | `claude mcp add`                                | `~/.claude/CLAUDE.md` / `./CLAUDE.md`          | `SessionStart` + `UserPromptSubmit` (+ `PostToolUse` for the badge) in `.claude/settings.json` |
 | Codex              | user          | `codex mcp add`                                 | `~/.codex/AGENTS.md`                           | `SessionStart` + `UserPromptSubmit` in `~/.codex/hooks.json` (trust them in `/hooks`)     |
 | Gemini CLI         | user, project | `gemini mcp add`                                | `~/.gemini/GEMINI.md` / `./GEMINI.md`          | `SessionStart` + `BeforeAgent` in `.gemini/settings.json`                                 |
-| GitHub Copilot CLI | user          | `copilot mcp add`                               | `~/.copilot/copilot-instructions.md`           | — (Copilot drops command-hook output for `userPromptSubmitted`)                           |
+| GitHub Copilot CLI | user          | `copilot mcp add`                               | `~/.copilot/copilot-instructions.md`           | `SessionStart` + `UserPromptSubmit` in `~/.copilot/hooks/grimoire.json` (`--format flat`) |
 | OpenCode           | user, project | `opencode.json` (`mcp.grimoire`)                | `~/.config/opencode/AGENTS.md` / `./AGENTS.md` | plugin `plugins/grimoire.js` (`chat.message` + system transform, toasts)                  |
-| Pi                 | user, project | `~/.pi/agent/mcp.json` / `.pi/mcp.json`         | `~/.pi/agent/AGENTS.md` / `./AGENTS.md`        | —                                                                                         |
-| Kimi Code          | user, project | `~/.kimi-code/mcp.json` / `.kimi-code/mcp.json` | `~/.kimi-code/AGENTS.md` / `./AGENTS.md`       | —                                                                                         |
-| OMP                | user, project | `~/.omp/agent/mcp.json` / `.omp/mcp.json`       | `~/.omp/agent/AGENTS.md` / `.omp/AGENTS.md`    | —                                                                                         |
+| Pi                 | user, project | `~/.pi/agent/mcp.json` / `.pi/mcp.json`         | `~/.pi/agent/AGENTS.md` / `./AGENTS.md`        | extension `~/.pi/agent/extensions/grimoire.ts` / `.pi/extensions/grimoire.ts` (`before_agent_start`, notifications) |
+| Kimi Code          | user, project | `~/.kimi-code/mcp.json` / `.kimi-code/mcp.json` | `~/.kimi-code/AGENTS.md` / `./AGENTS.md`       | `UserPromptSubmit` in `~/.kimi-code/config.toml` (`--format text`; user scope only)       |
+| OMP                | user, project | `~/.omp/agent/mcp.json` / `.omp/mcp.json`       | `~/.omp/agent/AGENTS.md` / `.omp/AGENTS.md`    | extension `~/.omp/agent/extensions/grimoire.ts` / `.omp/extensions/grimoire.ts` (appends to the system prompt, skips revive events) |
 | Antigravity        | user          | `~/.gemini/config/mcp_config.json`              | injected by the `SessionStart` hook (agy has no user-level instruction file) | `PreInvocation` in `~/.gemini/config/hooks.json`, once per new prompt |
 | Claude Desktop     | user          | `claude_desktop_config.json` (absolute path)    | none — grimoire's server instructions say when to use it | none                                                            |
 
 Gemini keeps MCP servers disabled in folders you haven't trusted — trust the folder first.
+
+**Pi:** install also makes grimoire's three skill tools (`grimoire_search_skills`, `grimoire_get_skill`, `grimoire_list_skills`) directly visible to the model. Pi's default code mode reaches MCP tools only through scripts, so without this it rarely looks a skill up. With `--scope project`, Pi loads the grimoire extension only after you trust the folder when Pi asks.
+
+**Kimi Code** reads hooks only from your user config, so its automatic routing needs `--scope user`. Kimi ignores what session-start hooks print, so grimoire's prompt hook reminds the model on each request to load the router.
+
+On grimoire's 18-case routing matrix, Copilot CLI went from 14/18 to 18/18 with hooks, and Pi scores 18/18. Kimi Code and OMP are built from their docs and source and unit-tested, not yet run live.
 
 The instruction is one line:
 
@@ -117,13 +127,13 @@ Write `grimoire:<skill-name> [task]` in any agent, or type `/grimoire:skill <ski
 
 The instruction line is advisory — the model decides whether a task "needs" a skill and often skips the lookup. So wherever the agent supports them, `grimoire mcp install` also adds hooks that make MCP mode route like skills mode:
 
-- **Session hook** (`grimoire hook session` — Claude Code, Codex, Gemini CLI `SessionStart`): injects the `start-best-practice` routing table, its rules and its Display section once per session, and again after `/clear` or compaction where the agent fires it. It also carries your resolved preferences, so workflows read them without a tool call. Every request is then routed to the workflow that fits — `suggest-best-practice`, `plan-best-practice-solution`, `apply-best-practice-tree`, … — which ask clarifying questions when needed and load the specific best practices.
+- **Session hook** (`grimoire hook session` — Claude Code, Codex, Gemini CLI and Copilot CLI `SessionStart`; the Pi, OMP and OpenCode extensions call it too): injects the `start-best-practice` routing table, its rules and its Display section once per session, and again after `/clear` or compaction where the agent fires it. It also carries your resolved preferences, so workflows read them without a tool call. Every request is then routed to the workflow that fits — `suggest-best-practice`, `plan-best-practice-solution`, `apply-best-practice-tree`, … — which ask clarifying questions when needed and load the specific best practices.
 - **Prompt hook** (`grimoire hook prompt`, ~0.1 s): on every new request, a one-line reminder to apply that routing — direct tasks (write, fix, refactor, test, commit, review) included — plus keyword-matched skills offered as *unverified* candidates. `grimoire:<name>` inlines that skill instead. Small talk ("ok", "thanks") and slash commands get nothing.
 - **Skill-used hook** (`grimoire hook skill-used`, Claude Code `PostToolUse`): records each grimoire skill loaded in the session, for the [status badge](#status-line-badge-claude-code).
 
-**Antigravity** gets the instruction through `grimoire hook antigravity-session` (`SessionStart`) and the prompt hook through `grimoire hook antigravity-prompt` (`PreInvocation`). **OpenCode** has no session-start hook, so its plugin keeps the router in every turn's system prompt and shows the session status once as a toast.
+**Antigravity** gets the instruction through `grimoire hook antigravity-session` (`SessionStart`) and the prompt hook through `grimoire hook antigravity-prompt` (`PreInvocation`). **OpenCode** has no session-start hook, so its plugin keeps the router in every turn's system prompt and shows the session status once as a toast. **Pi** and **OMP** have no settings-file hooks, so a grimoire extension plays both roles: before each user turn (`before_agent_start`) it adds the router and the per-prompt reminder to the system prompt — keeping them out of the transcript — and shows grimoire's status lines as notifications. **Copilot CLI** and **Kimi Code** read hook output in their own shapes, so their hooks run with `--format flat` and `--format text`.
 
-**Agents without hooks** (Copilot CLI, Pi, Kimi, OMP, Claude Desktop) still route: the routing directive opens the `grimoire_get_skill` and `grimoire_search_skills` tool descriptions, which every MCP client shows the model, and the server instructions repeat it.
+**Claude Desktop** has no hooks but still routes: the routing directive opens the `grimoire_get_skill` and `grimoire_search_skills` tool descriptions, which every MCP client shows the model, and the server instructions repeat it. Claude decides for itself whether a request needs grimoire, so routing there is less consistent.
 
 If the router would push the session context past its budget, it degrades in steps — full, then without examples, then without Display — instead of falling back to a one-line directive; the routing table itself is never dropped. Package authors: `grimoire package validate` fails when the router's Display section would not fit.
 
@@ -134,6 +144,8 @@ Other hooks in the agent's settings (e.g. caveman) are kept. `--no-hook` skips g
 ### Matching and search quality
 
 Prompt-hook candidates and `grimoire_search_skills` use **hybrid search**: field-weighted BM25F (name ×3, tags ×2, description and domain ×1, each normalized by its own length) fused by reciprocal rank with a ranking over each skill's full text. Stopwords are dropped and terms stemmed, so "commit" / "commits" / "committing" match the same skills; short slash acronyms (`A/B`, `CI/CD`) stay one token. On grimoire's 54 labeled prompts this lifted hit@10 from 49 to 52 and top-1 from 39 to 40.
+
+The CLI's `grimoire search` shares the same ranking, so a query in your terminal returns the same skills, in the same order, as the agent's `grimoire_search_skills` (see [CLI Reference](./cli-reference.md#discovery)).
 
 Package authors can measure accuracy against their own skills:
 
@@ -196,7 +208,7 @@ Skill packages without a Display section get a built-in one-line-per-decision fa
 
 ### Status lines
 
-Status lines (hook `systemMessage` in Claude Code, Codex and Gemini CLI; toasts in OpenCode) state only facts grimoire knows — never a guess about what the model will do. Agents render them as warnings, so they're kept for things worth one:
+Status lines (hook `systemMessage` in Claude Code, Codex and Gemini CLI; pop-ups in OpenCode, Pi and OMP) state only facts grimoire knows — never a guess about what the model will do. Agents render them as warnings, so they're kept for things worth one:
 
 - **At `brief`, silent on success.** A routine "ready" would dull real warnings; the badge and the first route line show grimoire is on.
 - **On a problem, always** — e.g. `grimoire ▸ no skills package with start-best-practice — run grimoire update`.
@@ -207,8 +219,10 @@ Status lines (hook `systemMessage` in Claude Code, Codex and Gemini CLI; toasts 
 | ----------------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
 | Claude Code, Codex, Gemini CLI      | hook `systemMessage` (Codex: shown as a warning) | hooks                                                        |
 | OpenCode                            | toast from the grimoire plugin                   | plugin                                                       |
+| Pi, OMP                             | notification from the grimoire extension         | extension                                                    |
+| Copilot CLI, Kimi Code              | —                                                | hooks                                                        |
 | Antigravity                         | — (its hooks have no user-visible output)        | hooks                                                        |
-| Copilot CLI, Pi, Kimi, OMP, Claude Desktop | — (no hooks)                              | server instructions and every `grimoire_get_skill` result    |
+| Claude Desktop                      | — (no hooks)                                     | server instructions and every `grimoire_get_skill` result    |
 
 ### Status line badge (Claude Code)
 
@@ -230,7 +244,7 @@ Active (the default), grimoire routes every request through its workflows. Inact
 
 The first one set wins: `GRIMOIRE_ACTIVE`, then the session, then `core.active` (written by `grimoire enable`/`disable`). Only a whole-prompt phrase toggles; a session toggle is confirmed in the assistant's own reply (and the badge), not as a hook warning, and doesn't touch other sessions. While off, a new session says `grimoire ▸ off … — say "grimoire on" to resume` at most once a day at `brief`.
 
-Agents without hooks (Copilot CLI, Pi, Kimi, OMP) follow `grimoire disable` through the MCP server; the in-session phrases need a prompt hook.
+Claude Desktop, which has no hooks, follows `grimoire disable` through the MCP server; the in-session phrases need a prompt hook.
 
 This is separate from the display level: `core.trace hidden` hides grimoire's notes, but it still routes.
 
@@ -279,7 +293,7 @@ Every tool carries a readable title (e.g. "Load grimoire skill") and read-only /
 | Tool                                                       | Purpose                                                         |
 | ---------------------------------------------------------- | --------------------------------------------------------------- |
 | `grimoire_search_skills`                                   | Hybrid skill search. Takes several phrasings at once (`queries`), `domain` / `subdomain` / `tags` filters and `offset` paging; results carry rank, matched terms and `related` skills, with declared standards first |
-| `grimoire_get_skill`                                       | Full SKILL.md by exact name, or up to 20 at once via `names`; returns `related` skills; unknown names return close matches |
+| `grimoire_get_skill`                                       | Full SKILL.md by exact name, or up to 20 at once via `names`; returns `related` skills; unknown names return close matches. Also accepts `skill_name`, `skill` or `skillName` |
 | `grimoire_list_skills`                                     | Domain index of available skills                                |
 | `grimoire_context`, `grimoire_info`, `grimoire_search`     | Context, skill metadata and catalog search for routed workflows |
 | `grimoire_config_get` / `_set` / `_unset` / `_add` / `_remove`, `grimoire_get_config` | Read and write `grimoire.toml` pins |

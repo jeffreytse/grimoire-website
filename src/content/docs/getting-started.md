@@ -25,6 +25,7 @@ grimoire update                               # fetch the official skill library
 grimoire mcp install                          # Claude Code: MCP server + CLAUDE.md instruction + hooks + status badge
 grimoire mcp install --target all             # every supported agent on your PATH
 grimoire mcp install --target claude-desktop  # Claude Desktop, no terminal agent needed
+grimoire mcp install --dry-run                # preview every file it would edit, change nothing
 ```
 
 Start a new agent session afterwards. From then on, just describe your task — grimoire routes it to the right practice. Run a specific skill by writing `grimoire:<skill-name> [task]` — e.g. `grimoire:propose-conventional-commit` — or `/grimoire:skill <skill-name>` in Claude Code. Cursor, Windsurf, and Cline: `grimoire mcp config --target cursor` prints the snippet. See [MCP Mode](./mcp-mode.md).
@@ -37,7 +38,7 @@ Start a new agent session afterwards. From then on, just describe your task — 
 grimoire update                                              # clone the skill library
 grimoire install --domain engineering --subdomain testing    # link a small subset to all detected agents
 grimoire install --skill engineering/development/propose-conventional-commit
-grimoire install --target openclaw --global                  # one agent, user-wide
+grimoire install --target openclaw --scope user              # one agent, all your projects
 grimoire install                                             # everything declared in grimoire.toml
 ```
 
